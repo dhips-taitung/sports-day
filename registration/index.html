@@ -38,7 +38,7 @@
 
   <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-center">
 
-    <!-- 1. 登入區塊 (含右上角重新整理與登出按鈕) -->
+    <!-- 1. 登入區塊 (無頂部橫幅，極簡風格) -->
     <section id="view-login" class="max-w-4xl w-full mx-auto my-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-10 transition-all">
       <!-- 頂端標題列 + 登出 & 重新整理按鈕 -->
       <div class="flex flex-wrap items-center justify-between border-b border-slate-200 pb-4 mb-8 gap-3">
@@ -68,7 +68,6 @@
           <div id="login-error-text"></div>
         </div>
 
-        <!-- 輔助說明與強制重置連結 -->
         <div class="mt-10 pt-4 border-t border-slate-100 flex items-center justify-center space-x-4 text-xs text-slate-400">
           <span>登入狀態卡住或網頁未更新？</span>
           <button onclick="location.reload()" class="text-blue-600 hover:underline flex items-center">
@@ -182,8 +181,8 @@
         <i class="fa-solid fa-circle-info text-blue-600 mt-0.5 text-base"></i>
         <div>
           <span class="font-bold">填報說明：</span>
-          各項目已固定於試算表中，您只需在該項目的<strong>「座號」</strong>欄位填入學生座號 (1~40)，試算表將自動比對並帶出姓名與性別。修改完成後請務必點擊<strong>「儲存變更並寫入試算表」</strong>。
-          <span class="text-amber-800 font-semibold block mt-0.5">※ 接力名單中的黃色小隊彙整列為系統自動帶出，無需填寫座號。</span>
+          各項目已固定於試算表中，個人單項請填入學生座號 (1~40)，試算表將自動帶出姓名與性別。修改完成後請務必點擊<strong>「儲存變更並寫入試算表」</strong>。
+          <span class="text-blue-800 font-semibold block mt-1">※ 報名表底部的團體/全班接力項目（座號 40、41、42、43）及接力名單黃底列由系統固定鎖定，無需手動修改。</span>
         </div>
       </div>
 
@@ -249,13 +248,13 @@
         <!-- 管理者功能 1 & 2：清空與重置 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           
-          <!-- 功能 1: 清空填報座號成績 -->
+          <!-- 功能 1: 清空填報座號成績 (保留 40~43) -->
           <div class="p-5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-3">
             <div class="flex items-center space-x-2 text-amber-900 font-bold text-sm">
               <i class="fa-solid fa-eraser text-amber-600"></i>
-              <span>清空班級填報座號</span>
+              <span>清空班級個人填報座號</span>
             </div>
-            <p class="text-xs text-slate-600">清空指定班級或全校班級試算表內 D 欄所有座號資料（不影響公式與項目架構）。</p>
+            <p class="text-xs text-slate-600">清空指定班級或全校班級 D 欄個人座號資料。<br><span class="text-amber-800 font-semibold">※ 系統將自動保留座號 40、41、42、43（團體/全班接力代表號）及接力名單彙整列不刪除。</span></p>
             <div class="flex space-x-2">
               <select id="admin-clear-class-select" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white flex-1 outline-none">
                 <option value="ALL">★ 全校所有班級 (批次清空)</option>
@@ -404,7 +403,6 @@
           }
 
           if (res.code === 'NOT_REGISTERED') {
-            // 尚未登記班級
             currentUser = { email: email, name: name, status: '未登記', role: '教師' };
             showApplyView();
           } else {
@@ -464,11 +462,9 @@
         return;
       }
 
-      // 已核准身分
       document.getElementById('view-apply').classList.add('hidden');
       document.getElementById('view-dashboard').classList.remove('hidden');
 
-      // 載入班級清單
       loadClassListAndStart();
     }
 
@@ -489,7 +485,6 @@
         pendingBox.classList.add('hidden');
       }
 
-      // 載入可申請的班級
       callAPI('getClassList', {})
         .then(res => {
           if (res.success) {
@@ -545,7 +540,6 @@
           if (!res.success) throw new Error(res.message);
           allClasses = res.classes;
 
-          // 設定目前班級
           if (currentUser.isAdmin) {
             document.getElementById('admin-class-selector-box').classList.remove('hidden');
             document.getElementById('role-tag').innerText = '全校管理者';
@@ -557,12 +551,10 @@
               select.innerHTML += `<option value="${c}">${c}</option>`;
             });
 
-            // 預設選取已儲存或第一個班級
             const cachedClass = localStorage.getItem('sports_reg_selected_class');
             currentClassName = (cachedClass && allClasses.includes(cachedClass)) ? cachedClass : allClasses[0];
             select.value = currentClassName;
 
-            // 啟用管理者控制台
             document.getElementById('view-admin-console').classList.remove('hidden');
             loadAdminUsers();
             initAdminClearSelect();
@@ -573,8 +565,6 @@
           }
 
           document.getElementById('current-class-badge').innerText = `${currentClassName} 班級填報`;
-
-          // 載入該班級的資料
           loadCurrentClassData();
         })
         .catch(err => {
@@ -618,7 +608,6 @@
           currentClassData.relayList = res.relayList || [];
           currentClassData.hasRelaySheet = res.hasRelaySheet;
 
-          // 若該年級沒有接力名單，停用該 Tab
           const relayTabBtn = document.getElementById('tab-btn-relay');
           if (!res.hasRelaySheet) {
             relayTabBtn.classList.add('opacity-40', 'cursor-not-allowed');
@@ -668,7 +657,7 @@
     }
 
     /**
-     * 渲染表格內容 (含接力小隊彙整列唯讀判定)
+     * 渲染表格內容 (含團體固定號 40~43 及接力小隊彙整列唯讀判定)
      */
     function renderCurrentTable() {
       const tbody = document.getElementById('table-body');
@@ -688,17 +677,22 @@
       }
       emptyMsg.classList.add('hidden');
 
-      list.forEach((item, idx) => {
+      list.forEach((item) => {
         const tr = document.createElement('tr');
         
-        // 判定是否為「接力名單」中的團體代表彙整列 (例如：400接6男6年4班，不含"學生"二字)
+        // 情況 A：「接力名單」中的團體代表彙整列 (不含"學生"二字)
         const isRelaySummaryRow = (currentTab === '接力名單' && !item.item.includes('學生'));
 
+        // 情況 B：「報名」表中的團體與全班接力固定項目 (座號 40, 41, 42, 43 或 姓名含團體/全班)
+        const isGroupFixedRow = (currentTab === '報名' && (
+          ['40', '41', '42', '43', 40, 41, 42, 43].includes(item.seatNo) || 
+          ['團體', '全班'].includes(item.name.trim()) ||
+          item.item.includes('接') || item.item.includes('大隊')
+        ));
+
         if (isRelaySummaryRow) {
-          // 彙整列：黃色背景、唯讀顯示隊員預覽、無輸入框、不寫入
+          // 接力名單彙整列：黃色背景、唯讀顯示隊員名單
           tr.className = "bg-amber-50/90 border-y-2 border-amber-200 font-bold text-amber-950";
-          
-          // 整理隊員名單文字 (擷取試算表跨欄公式帶出的隊員名冊)
           const summaryNames = [item.grade, item.classNum, item.seatNo, item.name]
             .filter(v => v !== null && v !== undefined && String(v).trim() !== '' && !/^\d+$/.test(String(v)))
             .join('、');
@@ -721,8 +715,35 @@
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">隊伍總覽</span>
             </td>
           `;
+        } else if (isGroupFixedRow) {
+          // 報名表團體固定列 (40, 41, 42, 43)：鎖定座號不可編輯，防止誤刪
+          tr.className = "bg-blue-50/30 border-b border-blue-100";
+
+          tr.innerHTML = `
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-400">${item.row}</td>
+            <td class="py-3 px-4 font-bold text-blue-950 flex items-center">
+              <i class="fa-solid fa-flag text-blue-600 mr-2"></i> ${escapeHtml(item.item)}
+            </td>
+            <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.grade || ''))}</td>
+            <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.classNum || ''))}</td>
+            <td class="py-2 px-3 text-center">
+              <input type="number" readonly value="${item.seatNo}"
+                class="w-20 text-center font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded-md py-1.5 outline-none cursor-not-allowed shadow-none"
+                title="團體/全班固定代表號，系統已受保護不需手動修改">
+              <span class="block text-[10px] text-blue-600 font-bold mt-0.5">固定代表號</span>
+            </td>
+            <td class="py-3 px-4 font-bold text-blue-900">
+              <span class="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-800 font-bold">${escapeHtml(item.name || '團體')}</span>
+            </td>
+            <td class="py-3 px-4 text-center">
+              ${formatGenderBadge(item.gender)}
+            </td>
+            <td class="py-3 px-4 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">團體項目</span>
+            </td>
+          `;
         } else {
-          // 一般項目填報列
+          // 一般學生個人單項填報列
           tr.className = "hover:bg-blue-50/30 transition border-b border-slate-100";
           const isFilled = item.seatNo !== '' && item.seatNo !== null;
 
@@ -732,7 +753,7 @@
             <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.grade || ''))}</td>
             <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.classNum || ''))}</td>
             <td class="py-2 px-3 text-center bg-blue-50/40">
-              <input type="number" min="1" max="50" data-row="${item.row}" value="${item.seatNo}"
+              <input type="number" min="1" max="40" data-row="${item.row}" value="${item.seatNo}"
                 onchange="onSeatInputChange(this, ${item.row})"
                 placeholder="座號"
                 class="seat-input w-20 text-center font-bold text-blue-900 bg-white border border-blue-200 rounded-md py-1.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none shadow-sm">
@@ -777,15 +798,15 @@
     }
 
     /**
-     * 儲存全部變更回試算表 (自動過濾接力名單紅框摘要列)
+     * 儲存全部變更回試算表 (自動排除接力彙整列並保留團體固定座號)
      */
     function saveAllChanges() {
       const list = currentTab === '報名' ? currentClassData.registrationList : currentClassData.relayList;
       
-      // ⚠️ 重點過濾：若為「接力名單」，排除小組彙整列（不含「學生」的行），僅提交真正需輸入座號的棒次行
+      // 排除接力名單中不含「學生」的彙整列
       const filteredList = list.filter(item => {
         if (currentTab === '接力名單' && !item.item.includes('學生')) {
-          return false; // 排除不寫入
+          return false;
         }
         return true;
       });
@@ -795,13 +816,13 @@
         seatNo: item.seatNo
       }));
 
-      // 前端重複性防呆警示 (檢查同項目是否有重複座號)
+      // 個人項目防呆檢查：同項目不得填報重複座號 (排除 40~43 團體號)
       const seatCountMap = {};
       let hasDuplicateInSameEvent = false;
       let dupEventName = "";
 
       for (let item of filteredList) {
-        if (!item.seatNo) continue;
+        if (!item.seatNo || [40, 41, 42, 43, '40', '41', '42', '43'].includes(item.seatNo)) continue;
         const key = `${item.item}_${item.seatNo}`;
         if (seatCountMap[key]) {
           hasDuplicateInSameEvent = true;
@@ -942,8 +963,8 @@
       const label = targetClass === 'ALL' ? '全校所有班級' : `班級【${targetClass}】`;
 
       Swal.fire({
-        title: `確定要清空 ${label} 的成績嗎？`,
-        text: '此操作將清空該班試算表中所有報名與接力名單的「座號」欄位！',
+        title: `確定要清空 ${label} 的個人填報座號嗎？`,
+        text: '注意：座號 40、41、42、43（團體/全班接力代表號）及接力名單彙整列將受到完整保護，不會被清空！',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d97706',
@@ -1003,7 +1024,7 @@
     }
 
     /**
-     * 登出與清除狀態 (包含解除 Google 自動授權帶入)
+     * 登出與清除狀態
      */
     function logout() {
       if (window.google && google.accounts && google.accounts.id) {
