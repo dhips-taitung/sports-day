@@ -38,11 +38,21 @@
 
   <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-center">
 
-    <!-- 1. 登入區塊 (無頂部橫幅，極簡 Google 風格卡片) -->
+    <!-- 1. 登入區塊 (含右上角重新整理與登出按鈕) -->
     <section id="view-login" class="max-w-4xl w-full mx-auto my-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-10 transition-all">
-      <!-- 卡片左上方藍色標題與橫線 -->
-      <div class="border-b border-slate-200 pb-4 mb-8">
-        <h2 class="text-xl sm:text-2xl font-bold text-blue-600 tracking-wide">運動會班級報名系統</h2>
+      <!-- 頂端標題列 + 登出 & 重新整理按鈕 -->
+      <div class="flex flex-wrap items-center justify-between border-b border-slate-200 pb-4 mb-8 gap-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-blue-600 tracking-wide flex items-center">
+          <i class="fa-solid fa-person-running mr-2 text-blue-600"></i>運動會班級報名系統
+        </h2>
+        <div class="flex items-center space-x-2">
+          <button onclick="location.reload()" title="重新整理頁面" class="px-3 py-1.5 text-xs text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition border border-slate-200 flex items-center">
+            <i class="fa-solid fa-rotate mr-1.5"></i> 重新整理
+          </button>
+          <button onclick="logout()" title="清除登入快取並登出" class="px-3 py-1.5 text-xs text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition border border-slate-200 flex items-center">
+            <i class="fa-solid fa-arrow-right-from-bracket mr-1.5"></i> 登出 / 清除
+          </button>
+        </div>
       </div>
 
       <!-- 置中說明文字與官方 Google 登入按鈕 -->
@@ -57,6 +67,18 @@
           <div class="font-bold mb-1 flex items-center"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i> 存取被拒絕</div>
           <div id="login-error-text"></div>
         </div>
+
+        <!-- 輔助說明與強制重置連結 -->
+        <div class="mt-10 pt-4 border-t border-slate-100 flex items-center justify-center space-x-4 text-xs text-slate-400">
+          <span>登入狀態卡住或網頁未更新？</span>
+          <button onclick="location.reload()" class="text-blue-600 hover:underline flex items-center">
+            <i class="fa-solid fa-rotate mr-1"></i> 立即重整
+          </button>
+          <span>|</span>
+          <button onclick="logout()" class="text-slate-500 hover:text-red-600 hover:underline flex items-center">
+            <i class="fa-solid fa-trash-can mr-1"></i> 強制重置登入
+          </button>
+        </div>
       </div>
     </section>
 
@@ -67,9 +89,14 @@
           <h3 class="text-xl font-bold text-blue-600">班級填報權限申請</h3>
           <p class="text-xs text-slate-500 mt-1">首次登入請選取您所任教管理的班級，申請將由系統管理者進行審核開通。</p>
         </div>
-        <button onclick="logout()" class="text-xs text-slate-500 hover:text-red-600 font-medium transition flex items-center">
-          <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> 更換帳號
-        </button>
+        <div class="flex items-center space-x-2">
+          <button onclick="location.reload()" class="text-xs text-slate-500 hover:text-blue-600 border border-slate-200 px-2.5 py-1 rounded-md transition flex items-center">
+            <i class="fa-solid fa-rotate mr-1"></i> 重整
+          </button>
+          <button onclick="logout()" class="text-xs text-slate-500 hover:text-red-600 border border-slate-200 px-2.5 py-1 rounded-md transition flex items-center">
+            <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> 登出
+          </button>
+        </div>
       </div>
 
       <div class="space-y-4">
@@ -155,7 +182,8 @@
         <i class="fa-solid fa-circle-info text-blue-600 mt-0.5 text-base"></i>
         <div>
           <span class="font-bold">填報說明：</span>
-          各項目已固定於試算表中，您只需在該項目的<strong>「座號」</strong>欄位填入學生座號 (1~40)，試算表將透過 VLOOKUP 自動比對並帶出姓名與性別。修改完成後請務必點擊<strong>「儲存變更並寫入試算表」</strong>。
+          各項目已固定於試算表中，您只需在該項目的<strong>「座號」</strong>欄位填入學生座號 (1~40)，試算表將自動比對並帶出姓名與性別。修改完成後請務必點擊<strong>「儲存變更並寫入試算表」</strong>。
+          <span class="text-amber-800 font-semibold block mt-0.5">※ 接力名單中的黃色小隊彙整列為系統自動帶出，無需填寫座號。</span>
         </div>
       </div>
 
@@ -183,7 +211,7 @@
                 <th class="py-3 px-4 w-20 text-center">年級</th>
                 <th class="py-3 px-4 w-20 text-center">班級</th>
                 <th class="py-3 px-4 w-32 text-center bg-blue-50/60 text-blue-900">座號 (輸入)</th>
-                <th class="py-3 px-4 min-w-[120px]">姓名 (自動帶出)</th>
+                <th class="py-3 px-4 min-w-[140px]">姓名 (自動帶出)</th>
                 <th class="py-3 px-4 w-24 text-center">性別</th>
                 <th class="py-3 px-4 w-28 text-center">狀態</th>
               </tr>
@@ -640,7 +668,7 @@
     }
 
     /**
-     * 渲染表格內容
+     * 渲染表格內容 (含接力小隊彙整列唯讀判定)
      */
     function renderCurrentTable() {
       const tbody = document.getElementById('table-body');
@@ -662,31 +690,65 @@
 
       list.forEach((item, idx) => {
         const tr = document.createElement('tr');
-        tr.className = "hover:bg-blue-50/30 transition border-b border-slate-100";
         
-        const isFilled = item.seatNo !== '' && item.seatNo !== null;
+        // 判定是否為「接力名單」中的團體代表彙整列 (例如：400接6男6年4班，不含"學生"二字)
+        const isRelaySummaryRow = (currentTab === '接力名單' && !item.item.includes('學生'));
 
-        tr.innerHTML = `
-          <td class="py-3 px-4 text-center font-mono text-xs text-slate-400">${item.row}</td>
-          <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(item.item)}</td>
-          <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.grade || ''))}</td>
-          <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.classNum || ''))}</td>
-          <td class="py-2 px-3 text-center bg-blue-50/40">
-            <input type="number" min="1" max="50" data-row="${item.row}" value="${item.seatNo}"
-              onchange="onSeatInputChange(this, ${item.row})"
-              placeholder="座號"
-              class="seat-input w-20 text-center font-bold text-blue-900 bg-white border border-blue-200 rounded-md py-1.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none shadow-sm">
-          </td>
-          <td class="py-3 px-4 font-bold text-slate-800 name-col-${item.row}">
-            ${item.name ? escapeHtml(item.name) : '<span class="text-slate-300 font-normal">--</span>'}
-          </td>
-          <td class="py-3 px-4 text-center gender-col-${item.row}">
-            ${formatGenderBadge(item.gender)}
-          </td>
-          <td class="py-3 px-4 text-center status-col-${item.row}">
-            ${isFilled ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-700">已填報</span>' : '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-400">未填報</span>'}
-          </td>
-        `;
+        if (isRelaySummaryRow) {
+          // 彙整列：黃色背景、唯讀顯示隊員預覽、無輸入框、不寫入
+          tr.className = "bg-amber-50/90 border-y-2 border-amber-200 font-bold text-amber-950";
+          
+          // 整理隊員名單文字 (擷取試算表跨欄公式帶出的隊員名冊)
+          const summaryNames = [item.grade, item.classNum, item.seatNo, item.name]
+            .filter(v => v !== null && v !== undefined && String(v).trim() !== '' && !/^\d+$/.test(String(v)))
+            .join('、');
+
+          tr.innerHTML = `
+            <td class="py-3 px-4 text-center font-mono text-xs text-amber-700">${item.row}</td>
+            <td class="py-3 px-4 font-bold text-amber-900 flex items-center">
+              <i class="fa-solid fa-people-group mr-2 text-amber-600"></i> ${escapeHtml(item.item)}
+            </td>
+            <td colspan="2" class="py-3 px-4 text-xs text-amber-800">
+              <span class="inline-block bg-amber-200/70 text-amber-900 px-2 py-0.5 rounded text-[11px] font-bold mr-1">隊員名單預覽</span>
+              ${escapeHtml(summaryNames || '由下方4位學生座號自動產生')}
+            </td>
+            <td class="py-3 px-4 text-center text-xs text-amber-600 font-normal">
+              <span class="px-2 py-1 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold">系統彙整 (唯讀)</span>
+            </td>
+            <td class="py-3 px-4 font-normal text-xs text-amber-700">-- 參考下方明細 --</td>
+            <td class="py-3 px-4 text-center text-xs text-amber-700">--</td>
+            <td class="py-3 px-4 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">隊伍總覽</span>
+            </td>
+          `;
+        } else {
+          // 一般項目填報列
+          tr.className = "hover:bg-blue-50/30 transition border-b border-slate-100";
+          const isFilled = item.seatNo !== '' && item.seatNo !== null;
+
+          tr.innerHTML = `
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-400">${item.row}</td>
+            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(item.item)}</td>
+            <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.grade || ''))}</td>
+            <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.classNum || ''))}</td>
+            <td class="py-2 px-3 text-center bg-blue-50/40">
+              <input type="number" min="1" max="50" data-row="${item.row}" value="${item.seatNo}"
+                onchange="onSeatInputChange(this, ${item.row})"
+                placeholder="座號"
+                class="seat-input w-20 text-center font-bold text-blue-900 bg-white border border-blue-200 rounded-md py-1.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none shadow-sm">
+            </td>
+            <td class="py-3 px-4 font-bold text-slate-800 name-col-${item.row}">
+              ${item.name ? escapeHtml(item.name) : '<span class="text-slate-300 font-normal">--</span>'}
+            </td>
+            <td class="py-3 px-4 text-center gender-col-${item.row}">
+              ${formatGenderBadge(item.gender)}
+            </td>
+            <td class="py-3 px-4 text-center status-col-${item.row}">
+              ${isFilled ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-700">已填報</span>' : '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-400">未填報</span>'}
+            </td>
+          `;
+        }
+
         tbody.appendChild(tr);
       });
     }
@@ -715,21 +777,30 @@
     }
 
     /**
-     * 儲存全部變更回試算表
+     * 儲存全部變更回試算表 (自動過濾接力名單紅框摘要列)
      */
     function saveAllChanges() {
       const list = currentTab === '報名' ? currentClassData.registrationList : currentClassData.relayList;
-      const updates = list.map(item => ({
+      
+      // ⚠️ 重點過濾：若為「接力名單」，排除小組彙整列（不含「學生」的行），僅提交真正需輸入座號的棒次行
+      const filteredList = list.filter(item => {
+        if (currentTab === '接力名單' && !item.item.includes('學生')) {
+          return false; // 排除不寫入
+        }
+        return true;
+      });
+
+      const updates = filteredList.map(item => ({
         row: item.row,
         seatNo: item.seatNo
       }));
 
-      // 前端重複性防呆警示
+      // 前端重複性防呆警示 (檢查同項目是否有重複座號)
       const seatCountMap = {};
       let hasDuplicateInSameEvent = false;
       let dupEventName = "";
 
-      for (let item of list) {
+      for (let item of filteredList) {
         if (!item.seatNo) continue;
         const key = `${item.item}_${item.seatNo}`;
         if (seatCountMap[key]) {
@@ -932,9 +1003,12 @@
     }
 
     /**
-     * 登出
+     * 登出與清除狀態 (包含解除 Google 自動授權帶入)
      */
     function logout() {
+      if (window.google && google.accounts && google.accounts.id) {
+        google.accounts.id.disableAutoSelect();
+      }
       localStorage.removeItem('sports_reg_user');
       localStorage.removeItem('sports_reg_selected_class');
       currentUser = null;
