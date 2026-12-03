@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>運動會班級報名系統</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Identity Services (GIS) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- FontAwesome 圖示 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- SweetAlert2 彈跳視窗 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    .loading-overlay {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col font-sans justify-between">
+
+  <!-- ======================== 設定替換標籤 ======================== -->
+  <script>
+    // ⚠️ 請在此處填入您的 Google Client ID 與發布的 Apps Script Web App 網址 ⚠️
+    const GOOGLE_CLIENT_ID = "341910377782-3unva3oggi84vp88uga23horpumjaptt.apps.googleusercontent.com";
+    const GAS_WEB_APP_URL  = "https://script.google.com/macros/s/AKfycbw42SK45m16vkO0fKucTAxFl_qz6k7WBkKJlJOXgqYjaT7LiBbVdCC8WS9_lFbyXQxp0Q/exec";
+  </script>
+  <!-- ============================================================== -->
+
+  <!-- 全域載入遮罩 -->
+  <div id="loading" class="fixed inset-0 loading-overlay z-50 flex flex-col items-center justify-center hidden">
+    <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+    <p id="loading-text" class="mt-4 text-blue-900 font-semibold tracking-wider">系統連線處理中...</p>
+  </div>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-center">
+
+    <!-- 1. 登入區塊 (無頂部橫幅，極簡 Google 風格卡片) -->
+    <section id="view-login" class="max-w-4xl w-full mx-auto my-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-10 transition-all">
+      <!-- 卡片左上方藍色標題與橫線 -->
+      <div class="border-b border-slate-200 pb-4 mb-8">
+        <h2 class="text-xl sm:text-2xl font-bold text-blue-600 tracking-wide">運動會班級報名系統</h2>
+      </div>
+
+      <!-- 置中說明文字與官方 Google 登入按鈕 -->
+      <div class="py-8 sm:py-12 flex flex-col items-center text-center">
+        <p class="text-slate-600 text-sm sm:text-base mb-8">
+          本系統僅供學校教職員登入填報，請使用學校官方 Google 帳號 ( @dhips.ttct.edu.tw ) ：
+        </p>
+        
+        <div id="g_id_signin" class="flex justify-center min-h-[44px]"></div>
+
+        <div id="login-error-msg" class="hidden mt-6 max-w-md w-full p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm text-left">
+          <div class="font-bold mb-1 flex items-center"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i> 存取被拒絕</div>
+          <div id="login-error-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 申請班級權限區塊 -->
+    <section id="view-apply" class="max-w-2xl w-full mx-auto my-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-10 hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+        <div>
+          <h3 class="text-xl font-bold text-blue-600">班級填報權限申請</h3>
+          <p class="text-xs text-slate-500 mt-1">首次登入請選取您所任教管理的班級，申請將由系統管理者進行審核開通。</p>
+        </div>
+        <button onclick="logout()" class="text-xs text-slate-500 hover:text-red-600 font-medium transition flex items-center">
+          <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> 更換帳號
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">您的電子郵件</label>
+          <input type="text" id="apply-email" readonly class="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-600 font-mono outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">教師真實姓名</label>
+          <input type="text" id="apply-name" placeholder="請輸入姓名 (如：王大明)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">申請負責班級</label>
+          <select id="apply-class" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+            <option value="">載入班級清單中...</option>
+          </select>
+        </div>
+
+        <button onclick="submitApplication()" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition">
+          <i class="fa-solid fa-paper-plane mr-1.5"></i> 送出申請並發送審核通知
+        </button>
+      </div>
+
+      <div id="apply-pending-hint" class="hidden mt-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs leading-relaxed text-center">
+        <i class="fa-solid fa-clock-rotate-left mr-1"></i> 您已送出申請，目前狀態為<strong>【待審核】</strong>。管理者已收到審核信，審核通過後即可開始填報。
+      </div>
+    </section>
+
+    <!-- 3. 運動會報名主要填報介面 -->
+    <section id="view-dashboard" class="hidden space-y-6">
+      
+      <!-- 頂部班級資訊、切換與使用者登出整合卡片 -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        
+        <!-- 左側：班級資訊 -->
+        <div class="flex items-center space-x-3">
+          <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+            <i class="fa-solid fa-person-running text-2xl"></i>
+          </div>
+          <div>
+            <div class="text-xs text-slate-500 font-semibold tracking-wide">目前操作班級</div>
+            <div class="flex items-center space-x-2">
+              <span id="current-class-badge" class="text-lg sm:text-xl font-bold text-slate-900">載入中...</span>
+              <span id="role-tag" class="px-2 py-0.5 rounded text-xs font-bold bg-green-100 text-green-700">教師</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中間：班級切換選單 (管理者專用) -->
+        <div id="admin-class-selector-box" class="hidden flex items-center space-x-2">
+          <label class="text-xs font-bold text-slate-600 whitespace-nowrap"><i class="fa-solid fa-shuffle mr-1"></i> 切換全校班級：</label>
+          <select id="select-active-class" onchange="onClassChange()" class="border border-blue-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-blue-900 bg-blue-50/50 focus:ring-2 focus:ring-blue-500 outline-none">
+          </select>
+        </div>
+
+        <!-- 右側：使用者資訊、重新整理與登出按鈕 -->
+        <div class="flex items-center space-x-3">
+          <div class="text-right hidden sm:block border-r border-slate-200 pr-3">
+            <div id="user-display-name" class="text-sm font-bold text-slate-700">教師姓名</div>
+            <div id="user-role-badge" class="text-xs text-blue-600 font-semibold">權限身分</div>
+          </div>
+          <button onclick="refreshCurrentClassData()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition flex items-center border border-slate-200">
+            <i class="fa-solid fa-rotate mr-1.5"></i> 重整名單
+          </button>
+          <button onclick="logout()" class="px-3 py-2 bg-slate-100 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-600 rounded-lg text-xs font-bold transition flex items-center border border-slate-200">
+            <i class="fa-solid fa-arrow-right-from-bracket mr-1.5"></i> 登出
+          </button>
+        </div>
+      </div>
+
+      <!-- 分頁標籤切換按鈕 (報名表 vs 接力名單) -->
+      <div class="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-2 space-x-2">
+        <button id="tab-btn-reg" onclick="switchTab('報名')" class="px-5 py-3 font-bold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center">
+          <i class="fa-solid fa-user-pen mr-2"></i> 個人與各項報名表
+        </button>
+        <button id="tab-btn-relay" onclick="switchTab('接力名單')" class="px-5 py-3 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center">
+          <i class="fa-solid fa-flag-checkered mr-2"></i> 接力名單 (3~6年級)
+        </button>
+      </div>
+
+      <!-- 說明指引小卡 -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs sm:text-sm text-blue-900 flex items-start space-x-3">
+        <i class="fa-solid fa-circle-info text-blue-600 mt-0.5 text-base"></i>
+        <div>
+          <span class="font-bold">填報說明：</span>
+          各項目已固定於試算表中，您只需在該項目的<strong>「座號」</strong>欄位填入學生座號 (1~40)，試算表將透過 VLOOKUP 自動比對並帶出姓名與性別。修改完成後請務必點擊<strong>「儲存變更並寫入試算表」</strong>。
+        </div>
+      </div>
+
+      <!-- 填報表格卡片 -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        
+        <!-- 表格頂端工具列 -->
+        <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center space-x-2 text-sm text-slate-700 font-semibold">
+            <span id="table-title">【報名】項目列表</span>
+            <span id="table-count-badge" class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded-full text-xs">共 0 項</span>
+          </div>
+          <button onclick="saveAllChanges()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg text-sm shadow-sm transition flex items-center">
+            <i class="fa-solid fa-floppy-disk mr-2"></i> 儲存變更並寫入試算表
+          </button>
+        </div>
+
+        <!-- 表格本體 -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 text-xs uppercase">
+              <tr>
+                <th class="py-3 px-4 w-12 text-center">列</th>
+                <th class="py-3 px-4 min-w-[140px]">競賽項目</th>
+                <th class="py-3 px-4 w-20 text-center">年級</th>
+                <th class="py-3 px-4 w-20 text-center">班級</th>
+                <th class="py-3 px-4 w-32 text-center bg-blue-50/60 text-blue-900">座號 (輸入)</th>
+                <th class="py-3 px-4 min-w-[120px]">姓名 (自動帶出)</th>
+                <th class="py-3 px-4 w-24 text-center">性別</th>
+                <th class="py-3 px-4 w-28 text-center">狀態</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-100 text-slate-700">
+              <!-- 動態渲染項目列 -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="table-empty-msg" class="hidden p-12 text-center text-slate-400">
+          <i class="fa-solid fa-folder-open text-3xl mb-2"></i>
+          <p>此工作表無任何項目或該年級無需填報此項目</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 管理者專用後台控制台 (僅限身分為管理者顯示) -->
+    <section id="view-admin-console" class="hidden mt-10 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white p-5 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 bg-blue-600 rounded-lg text-white">
+            <i class="fa-solid fa-shield-halved text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base sm:text-lg">全校運動會 - 管理者後台控制台</h3>
+            <p class="text-xs text-slate-400">全校權限即時控管、班級成績清空、學期重置工具</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 bg-blue-600 text-xs font-bold rounded-full">Admin Console</span>
+      </div>
+
+      <div class="p-6 space-y-8">
+        
+        <!-- 管理者功能 1 & 2：清空與重置 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <!-- 功能 1: 清空填報座號成績 -->
+          <div class="p-5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-3">
+            <div class="flex items-center space-x-2 text-amber-900 font-bold text-sm">
+              <i class="fa-solid fa-eraser text-amber-600"></i>
+              <span>清空班級填報座號</span>
+            </div>
+            <p class="text-xs text-slate-600">清空指定班級或全校班級試算表內 D 欄所有座號資料（不影響公式與項目架構）。</p>
+            <div class="flex space-x-2">
+              <select id="admin-clear-class-select" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white flex-1 outline-none">
+                <option value="ALL">★ 全校所有班級 (批次清空)</option>
+              </select>
+              <button onclick="adminClearClassData()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                執行清空
+              </button>
+            </div>
+          </div>
+
+          <!-- 功能 2: 學期重置申請 -->
+          <div class="p-5 bg-red-50/60 border border-red-200 rounded-xl space-y-3">
+            <div class="flex items-center space-x-2 text-red-900 font-bold text-sm">
+              <i class="fa-solid fa-trash-can text-red-600"></i>
+              <span>新學期全校申請重置</span>
+            </div>
+            <p class="text-xs text-slate-600">刪除主控表所有教師申請紀錄，使所有教師在新學期重新認領並審核綁定班級。</p>
+            <button onclick="adminResetAll()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition w-full sm:w-auto">
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i> 學期重置 (需確認碼)
+            </button>
+          </div>
+        </div>
+
+        <!-- 功能 3: 全校申請人員審核與名冊管理 -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-sm text-slate-800 flex items-center">
+              <i class="fa-solid fa-users-gear text-blue-600 mr-2"></i> 全校人員名冊與權限管理
+            </h4>
+            <button onclick="loadAdminUsers()" class="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center">
+              <i class="fa-solid fa-rotate mr-1"></i> 重新載入人員表
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3">教師姓名</th>
+                  <th class="py-2.5 px-3">Email</th>
+                  <th class="py-2.5 px-3 w-32">審核狀態</th>
+                  <th class="py-2.5 px-3 w-32">綁定班級</th>
+                  <th class="py-2.5 px-3 w-28">管理權限</th>
+                  <th class="py-2.5 px-3 w-24 text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="admin-user-table-body" class="divide-y divide-slate-100 bg-white">
+                <!-- 動態注入人員清單 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="py-6 text-center text-xs text-slate-400">
+    運動會班級報名系統 | 系統架構：Google Workspace & GAS Web App
+  </footer>
+
+  <!-- ======================== 前端核心程式邏輯 ======================== -->
+  <script>
+    // 系統全域狀態
+    let currentUser = null;
+    let allClasses = [];
+    let currentClassName = "";
+    let currentTab = "報名"; // '報名' 或 '接力名單'
+    let currentClassData = {
+      registrationList: [],
+      relayList: [],
+      hasRelaySheet: false
+    };
+
+    // 頁面初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      initGIS();
+      checkSavedSession();
+    });
+
+    /**
+     * Google 登入元件初始化
+     */
+    function initGIS() {
+      if (typeof google === 'undefined' || !google.accounts) {
+        setTimeout(initGIS, 200);
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleLoginResponse,
+        auto_select: false
+      });
+      google.accounts.id.renderButton(
+        document.getElementById("g_id_signin"),
+        { theme: "outline", size: "large", width: 280, text: "continue_with" }
+      );
+    }
+
+    /**
+     * 檢查 LocalStorage 是否存在持久登入狀態
+     */
+    function checkSavedSession() {
+      const savedUser = localStorage.getItem('sports_reg_user');
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          renderAppForUser();
+        } catch (e) {
+          localStorage.removeItem('sports_reg_user');
+        }
+      }
+    }
+
+    /**
+     * Google 登入回傳處理
+     */
+    function handleGoogleLoginResponse(response) {
+      const payload = parseJwt(response.credential);
+      const email = payload.email || '';
+      const name = payload.name || '';
+
+      // 檢查網域
+      if (!email.endsWith("@dhips.ttct.edu.tw")) {
+        showLoginError("您的帳號網域不符！本系統僅開放 @dhips.ttct.edu.tw 帳號登入。");
+        return;
+      }
+
+      // 檢查學生帳號規則 (前綴3碼以上數字 或 s/stu 開頭接數字)
+      const username = email.split('@')[0].toLowerCase();
+      if (/^(\d{3,}|(?:s|stu)\d+)/i.test(username)) {
+        showLoginError("【學生帳號無使用權限】本系統僅供導師及體育組行政人員登入填報。");
+        return;
+      }
+
+      showLoading(true, "身分驗證與權限同步中...");
+
+      // 呼叫後端驗證身分
+      callAPI('checkUser', { email: email, name: name })
+        .then(res => {
+          showLoading(false);
+          if (!res.success) {
+            showLoginError(res.message);
+            return;
+          }
+
+          if (res.code === 'NOT_REGISTERED') {
+            // 尚未登記班級
+            currentUser = { email: email, name: name, status: '未登記', role: '教師' };
+            showApplyView();
+          } else {
+            currentUser = res.user;
+            currentUser.isAdmin = res.isAdmin;
+            localStorage.setItem('sports_reg_user', JSON.stringify(currentUser));
+            renderAppForUser();
+          }
+        })
+        .catch(err => {
+          showLoading(false);
+          showLoginError("連線至後端失敗：" + err.message);
+        });
+    }
+
+    /**
+     * 解析 JWT Token
+     */
+    function parseJwt(token) {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      return JSON.parse(jsonPayload);
+    }
+
+    /**
+     * 登入錯誤警示
+     */
+    function showLoginError(msg) {
+      const errBox = document.getElementById('login-error-msg');
+      const errText = document.getElementById('login-error-text');
+      errText.innerText = msg;
+      errBox.classList.remove('hidden');
+    }
+
+    /**
+     * 根據使用者身分進入相對應畫面
+     */
+    function renderAppForUser() {
+      document.getElementById('login-error-msg').classList.add('hidden');
+      document.getElementById('view-login').classList.add('hidden');
+      
+      const dispName = document.getElementById('user-display-name');
+      const roleBadge = document.getElementById('user-role-badge');
+      if (dispName) dispName.innerText = currentUser.name || currentUser.email;
+      if (roleBadge) roleBadge.innerText = currentUser.isAdmin ? '👑 系統管理者' : `導師 (${currentUser.className || '未設定'})`;
+
+      if (currentUser.status === '待審核') {
+        showApplyView(true);
+        return;
+      }
+
+      if (currentUser.status !== '核准' && !currentUser.isAdmin) {
+        showApplyView();
+        return;
+      }
+
+      // 已核准身分
+      document.getElementById('view-apply').classList.add('hidden');
+      document.getElementById('view-dashboard').classList.remove('hidden');
+
+      // 載入班級清單
+      loadClassListAndStart();
+    }
+
+    /**
+     * 顯示班級申請介面
+     */
+    function showApplyView(isPending = false) {
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-apply').classList.remove('hidden');
+      document.getElementById('apply-email').value = currentUser.email;
+      document.getElementById('apply-name').value = currentUser.name;
+
+      const pendingBox = document.getElementById('apply-pending-hint');
+      if (isPending) {
+        pendingBox.classList.remove('hidden');
+      } else {
+        pendingBox.classList.add('hidden');
+      }
+
+      // 載入可申請的班級
+      callAPI('getClassList', {})
+        .then(res => {
+          if (res.success) {
+            const select = document.getElementById('apply-class');
+            select.innerHTML = '<option value="">-- 請選擇您的班級 --</option>';
+            res.classes.forEach(c => {
+              select.innerHTML += `<option value="${c}">${c}</option>`;
+            });
+          }
+        });
+    }
+
+    /**
+     * 教師送出申請
+     */
+    function submitApplication() {
+      const email = document.getElementById('apply-email').value.trim();
+      const name = document.getElementById('apply-name').value.trim();
+      const className = document.getElementById('apply-class').value;
+
+      if (!name) {
+        Swal.fire('提示', '請輸入教師姓名！', 'warning');
+        return;
+      }
+      if (!className) {
+        Swal.fire('提示', '請選擇您所任教的班級！', 'warning');
+        return;
+      }
+
+      showLoading(true, "申請送出中，正在寄送審核通知給管理者...");
+      callAPI('applyTeacher', { email, name, className })
+        .then(res => {
+          showLoading(false);
+          if (res.success) {
+            currentUser.status = '待審核';
+            currentUser.className = className;
+            localStorage.setItem('sports_reg_user', JSON.stringify(currentUser));
+            document.getElementById('apply-pending-hint').classList.remove('hidden');
+            Swal.fire('申請已送出', res.message, 'success');
+          } else {
+            Swal.fire('申請失敗', res.message, 'error');
+          }
+        });
+    }
+
+    /**
+     * 載入班級清單並初始化填報介面
+     */
+    function loadClassListAndStart() {
+      showLoading(true, "載入班級資料庫中...");
+      callAPI('getClassList', {})
+        .then(res => {
+          if (!res.success) throw new Error(res.message);
+          allClasses = res.classes;
+
+          // 設定目前班級
+          if (currentUser.isAdmin) {
+            document.getElementById('admin-class-selector-box').classList.remove('hidden');
+            document.getElementById('role-tag').innerText = '全校管理者';
+            document.getElementById('role-tag').className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800';
+
+            const select = document.getElementById('select-active-class');
+            select.innerHTML = '';
+            allClasses.forEach(c => {
+              select.innerHTML += `<option value="${c}">${c}</option>`;
+            });
+
+            // 預設選取已儲存或第一個班級
+            const cachedClass = localStorage.getItem('sports_reg_selected_class');
+            currentClassName = (cachedClass && allClasses.includes(cachedClass)) ? cachedClass : allClasses[0];
+            select.value = currentClassName;
+
+            // 啟用管理者控制台
+            document.getElementById('view-admin-console').classList.remove('hidden');
+            loadAdminUsers();
+            initAdminClearSelect();
+          } else {
+            document.getElementById('admin-class-selector-box').classList.add('hidden');
+            document.getElementById('role-tag').innerText = '班級導師';
+            currentClassName = currentUser.className;
+          }
+
+          document.getElementById('current-class-badge').innerText = `${currentClassName} 班級填報`;
+
+          // 載入該班級的資料
+          loadCurrentClassData();
+        })
+        .catch(err => {
+          showLoading(false);
+          Swal.fire('載入班級失敗', err.message, 'error');
+        });
+    }
+
+    /**
+     * 管理者切換班級
+     */
+    function onClassChange() {
+      const select = document.getElementById('select-active-class');
+      currentClassName = select.value;
+      localStorage.setItem('sports_reg_selected_class', currentClassName);
+      document.getElementById('current-class-badge').innerText = `${currentClassName} 班級填報`;
+      loadCurrentClassData();
+    }
+
+    /**
+     * 重新載入目前班級資料
+     */
+    function refreshCurrentClassData() {
+      loadCurrentClassData(true);
+    }
+
+    /**
+     * 從後端抓取目前班級試算表資料
+     */
+    function loadCurrentClassData(isManualRefresh = false) {
+      showLoading(true, `讀取【${currentClassName}】各項報名資料中...`);
+      callAPI('getClassData', { className: currentClassName })
+        .then(res => {
+          showLoading(false);
+          if (!res.success) {
+            Swal.fire('無法讀取班級試算表', res.message, 'error');
+            return;
+          }
+
+          currentClassData.registrationList = res.registrationList || [];
+          currentClassData.relayList = res.relayList || [];
+          currentClassData.hasRelaySheet = res.hasRelaySheet;
+
+          // 若該年級沒有接力名單，停用該 Tab
+          const relayTabBtn = document.getElementById('tab-btn-relay');
+          if (!res.hasRelaySheet) {
+            relayTabBtn.classList.add('opacity-40', 'cursor-not-allowed');
+            relayTabBtn.title = '該年級試算表無接力名單工作表';
+            if (currentTab === '接力名單') {
+              switchTab('報名');
+              return;
+            }
+          } else {
+            relayTabBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+            relayTabBtn.title = '';
+          }
+
+          renderCurrentTable();
+
+          if (isManualRefresh) {
+            Swal.fire({ icon: 'success', title: '試算表名冊已更新', timer: 1200, showConfirmButton: false });
+          }
+        })
+        .catch(err => {
+          showLoading(false);
+          Swal.fire('讀取錯誤', err.message, 'error');
+        });
+    }
+
+    /**
+     * 切換工作表分頁
+     */
+    function switchTab(tabName) {
+      if (tabName === '接力名單' && !currentClassData.hasRelaySheet) {
+        Swal.fire('提示', '本年級試算表中未提供接力名單工作表。', 'info');
+        return;
+      }
+      currentTab = tabName;
+      const btnReg = document.getElementById('tab-btn-reg');
+      const btnRelay = document.getElementById('tab-btn-relay');
+
+      if (tabName === '報名') {
+        btnReg.className = "px-5 py-3 font-bold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center";
+        btnRelay.className = "px-5 py-3 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center";
+      } else {
+        btnRelay.className = "px-5 py-3 font-bold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center";
+        btnReg.className = "px-5 py-3 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center";
+      }
+
+      renderCurrentTable();
+    }
+
+    /**
+     * 渲染表格內容
+     */
+    function renderCurrentTable() {
+      const tbody = document.getElementById('table-body');
+      const emptyMsg = document.getElementById('table-empty-msg');
+      const title = document.getElementById('table-title');
+      const countBadge = document.getElementById('table-count-badge');
+
+      tbody.innerHTML = '';
+      title.innerText = `【${currentTab}】填報項目`;
+
+      const list = currentTab === '報名' ? currentClassData.registrationList : currentClassData.relayList;
+      countBadge.innerText = `共 ${list.length} 列`;
+
+      if (list.length === 0) {
+        emptyMsg.classList.remove('hidden');
+        return;
+      }
+      emptyMsg.classList.add('hidden');
+
+      list.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-blue-50/30 transition border-b border-slate-100";
+        
+        const isFilled = item.seatNo !== '' && item.seatNo !== null;
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 text-center font-mono text-xs text-slate-400">${item.row}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(item.item)}</td>
+          <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.grade || ''))}</td>
+          <td class="py-3 px-4 text-center text-slate-500">${escapeHtml(String(item.classNum || ''))}</td>
+          <td class="py-2 px-3 text-center bg-blue-50/40">
+            <input type="number" min="1" max="50" data-row="${item.row}" value="${item.seatNo}"
+              onchange="onSeatInputChange(this, ${item.row})"
+              placeholder="座號"
+              class="seat-input w-20 text-center font-bold text-blue-900 bg-white border border-blue-200 rounded-md py-1.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none shadow-sm">
+          </td>
+          <td class="py-3 px-4 font-bold text-slate-800 name-col-${item.row}">
+            ${item.name ? escapeHtml(item.name) : '<span class="text-slate-300 font-normal">--</span>'}
+          </td>
+          <td class="py-3 px-4 text-center gender-col-${item.row}">
+            ${formatGenderBadge(item.gender)}
+          </td>
+          <td class="py-3 px-4 text-center status-col-${item.row}">
+            ${isFilled ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-700">已填報</span>' : '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-400">未填報</span>'}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /**
+     * 性別徽章格式化
+     */
+    function formatGenderBadge(gender) {
+      if (!gender) return '<span class="text-slate-300">--</span>';
+      if (gender.includes('男') && gender.includes('女')) return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-700">男女</span>';
+      if (gender.includes('男')) return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-700">男</span>';
+      if (gender.includes('女')) return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-pink-100 text-pink-700">女</span>';
+      return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">${escapeHtml(gender)}</span>`;
+    }
+
+    /**
+     * 本地輸入座號暫存變更
+     */
+    function onSeatInputChange(inputElem, row) {
+      const val = inputElem.value.trim();
+      const list = currentTab === '報名' ? currentClassData.registrationList : currentClassData.relayList;
+      const target = list.find(item => item.row === row);
+      if (target) {
+        target.seatNo = val;
+      }
+    }
+
+    /**
+     * 儲存全部變更回試算表
+     */
+    function saveAllChanges() {
+      const list = currentTab === '報名' ? currentClassData.registrationList : currentClassData.relayList;
+      const updates = list.map(item => ({
+        row: item.row,
+        seatNo: item.seatNo
+      }));
+
+      // 前端重複性防呆警示
+      const seatCountMap = {};
+      let hasDuplicateInSameEvent = false;
+      let dupEventName = "";
+
+      for (let item of list) {
+        if (!item.seatNo) continue;
+        const key = `${item.item}_${item.seatNo}`;
+        if (seatCountMap[key]) {
+          hasDuplicateInSameEvent = true;
+          dupEventName = `${item.item} 重複填入座號 ${item.seatNo}`;
+          break;
+        }
+        seatCountMap[key] = true;
+      }
+
+      if (hasDuplicateInSameEvent) {
+        Swal.fire({
+          title: '檢測到重複座號',
+          text: `【${dupEventName}】，同一競賽單項不得重複選取相同座號！請確認修正後再儲存。`,
+          icon: 'warning'
+        });
+        return;
+      }
+
+      showLoading(true, `正在儲存【${currentTab}】填報資料並計算學生名冊...`);
+      callAPI('saveClassData', {
+        className: currentClassName,
+        sheetName: currentTab,
+        updates: updates
+      })
+      .then(res => {
+        showLoading(false);
+        if (res.success) {
+          if (currentTab === '報名') {
+            currentClassData.registrationList = res.updatedItems;
+          } else {
+            currentClassData.relayList = res.updatedItems;
+          }
+          renderCurrentTable();
+          Swal.fire({
+            icon: 'success',
+            title: '儲存成功！',
+            text: res.message,
+            confirmButtonColor: '#2563eb'
+          });
+        } else {
+          Swal.fire('儲存失敗', res.message, 'error');
+        }
+      })
+      .catch(err => {
+        showLoading(false);
+        Swal.fire('寫入錯誤', err.message, 'error');
+      });
+    }
+
+    // ==========================================
+    // 管理者專用功能 (Admin Console Functions)
+    // ==========================================
+
+    function initAdminClearSelect() {
+      const sel = document.getElementById('admin-clear-class-select');
+      sel.innerHTML = '<option value="ALL">★ 全校所有班級 (批次清空)</option>';
+      allClasses.forEach(c => {
+        sel.innerHTML += `<option value="${c}">${c} 班</option>`;
+      });
+    }
+
+    function loadAdminUsers() {
+      callAPI('adminGetUsers', {})
+        .then(res => {
+          if (res.success) {
+            renderAdminUserTable(res.users, res.allClasses);
+          }
+        });
+    }
+
+    function renderAdminUserTable(users, classList) {
+      const tbody = document.getElementById('admin-user-table-body');
+      tbody.innerHTML = '';
+      if (!users || users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">尚無任何申請人員紀錄</td></tr>';
+        return;
+      }
+
+      users.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50";
+
+        let classOptionsHtml = `<option value="全校" ${u.className==='全校'?'selected':''}>全校</option>`;
+        classList.forEach(c => {
+          classOptionsHtml += `<option value="${c}" ${u.className===c?'selected':''}>${c}</option>`;
+        });
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(u.name || '')}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-500">${escapeHtml(u.email || '')}</td>
+          <td class="py-2.5 px-3">
+            <select id="user-status-${u.row}" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white outline-none">
+              <option value="待審核" ${u.status==='待審核'?'selected':''}>待審核</option>
+              <option value="核准" ${u.status==='核准'?'selected':''}>核准</option>
+              <option value="已拒絕" ${u.status==='已拒絕'?'selected':''}>已拒絕</option>
+            </select>
+          </td>
+          <td class="py-2.5 px-3">
+            <select id="user-class-${u.row}" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white outline-none">
+              ${classOptionsHtml}
+            </select>
+          </td>
+          <td class="py-2.5 px-3">
+            <select id="user-role-${u.row}" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white outline-none">
+              <option value="教師" ${u.role==='教師'?'selected':''}>教師</option>
+              <option value="管理者" ${u.role==='管理者'?'selected':''}>管理者</option>
+            </select>
+          </td>
+          <td class="py-2.5 px-3 text-center">
+            <button onclick="saveAdminUserRow(${u.row})" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-2.5 py-1 rounded text-xs transition">
+              儲存
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function saveAdminUserRow(row) {
+      const status = document.getElementById(`user-status-${row}`).value;
+      const className = document.getElementById(`user-class-${row}`).value;
+      const role = document.getElementById(`user-role-${row}`).value;
+
+      showLoading(true, "儲存權限設定中...");
+      callAPI('adminUpdateUser', { row, status, className, role })
+        .then(res => {
+          showLoading(false);
+          if (res.success) {
+            Swal.fire({ icon: 'success', title: '設定已更新', timer: 1000, showConfirmButton: false });
+          } else {
+            Swal.fire('更新失敗', res.message, 'error');
+          }
+        });
+    }
+
+    function adminClearClassData() {
+      const targetClass = document.getElementById('admin-clear-class-select').value;
+      const label = targetClass === 'ALL' ? '全校所有班級' : `班級【${targetClass}】`;
+
+      Swal.fire({
+        title: `確定要清空 ${label} 的成績嗎？`,
+        text: '此操作將清空該班試算表中所有報名與接力名單的「座號」欄位！',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: '確定清空',
+        cancelButtonText: '取消'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          showLoading(true, `清空 ${label} 中...`);
+          callAPI('adminClearClassData', { targetClass })
+            .then(res => {
+              showLoading(false);
+              if (res.success) {
+                Swal.fire('完成', res.message, 'success');
+                refreshCurrentClassData();
+              } else {
+                Swal.fire('失敗', res.message, 'error');
+              }
+            });
+        }
+      });
+    }
+
+    function adminResetAll() {
+      Swal.fire({
+        title: '⚠️ 執行新學期全校重置',
+        html: '此操作將<b>刪除所有教師申請紀錄</b>，下學期教師必須重新認領班級！<br><br>請輸入驗證碼 <code>RESET</code> 以確認操作：',
+        input: 'text',
+        inputPlaceholder: '請輸入 RESET',
+        icon: 'error',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: '確定全部重置',
+        cancelButtonText: '取消',
+        preConfirm: (val) => {
+          if (val !== 'RESET') {
+            Swal.showValidationMessage('驗證碼不相符！');
+          }
+          return val;
+        }
+      }).then((result) => {
+        if (result.isConfirmed) {
+          showLoading(true, "正在重置主控試算表申請名冊...");
+          callAPI('adminResetAll', { confirmKey: 'RESET' })
+            .then(res => {
+              showLoading(false);
+              if (res.success) {
+                Swal.fire('已完成重置', res.message, 'success');
+                loadAdminUsers();
+              } else {
+                Swal.fire('重置失敗', res.message, 'error');
+              }
+            });
+        }
+      });
+    }
+
+    /**
+     * 登出
+     */
+    function logout() {
+      localStorage.removeItem('sports_reg_user');
+      localStorage.removeItem('sports_reg_selected_class');
+      currentUser = null;
+      location.reload();
+    }
+
+    /**
+     * 呼叫 Apps Script 後端共用函式
+     */
+    async function callAPI(action, payload = {}) {
+      payload.action = action;
+      const response = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await response.json();
+    }
+
+    /**
+     * 載入遮罩控制
+     */
+    function showLoading(show, text = "系統連線處理中...") {
+      const loader = document.getElementById('loading');
+      const loaderText = document.getElementById('loading-text');
+      loaderText.innerText = text;
+      if (show) {
+        loader.classList.remove('hidden');
+      } else {
+        loader.classList.add('hidden');
+      }
+    }
+
+    /**
+     * XSS 防護輔助
+     */
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
